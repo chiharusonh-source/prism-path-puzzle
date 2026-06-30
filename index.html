@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism Path Puzzle</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #191d24;
+      --panel-2: #202630;
+      --ink: #edf2f7;
+      --muted: #9aa6b5;
+      --line: #303845;
+      --accent: #43d39e;
+      --accent-2: #56b6ff;
+      --warn: #ffd166;
+      --bad: #ff6b6b;
+      --tile: #252c37;
+      --tile-hot: #143a34;
+      --shadow: 0 20px 60px rgba(0, 0, 0, .35);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(86, 182, 255, .16), transparent 32rem),
+        radial-gradient(circle at 90% 10%, rgba(67, 211, 158, .14), transparent 26rem),
+        linear-gradient(135deg, #0e1014, #161b22 48%, #101216);
+      color: var(--ink);
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(17rem, 21rem) minmax(20rem, 40rem) minmax(15rem, 19rem);
+      gap: 1.25rem;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(1rem, 3vw, 2rem);
+    }
+
+    .panel,
+    .level-card {
+      background: rgba(25, 29, 36, .88);
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .panel {
+      border-radius: 8px;
+      padding: 1rem;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin-bottom: 1rem;
+    }
+
+    .mark {
+      width: 2.5rem;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(from 90deg, var(--accent), var(--accent-2), var(--warn), var(--accent));
+      color: #07100d;
+      box-shadow: 0 0 26px rgba(67, 211, 158, .38);
+    }
+
+    h1,
+    h2 {
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      line-height: 1.1;
+    }
+
+    h2 {
+      font-size: 1rem;
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .sub {
+      margin: .35rem 0 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: .94rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .6rem;
+      margin: 1rem 0;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .035);
+      padding: .7rem;
+      min-width: 0;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: .74rem;
+      text-transform: uppercase;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.3rem;
+      margin-top: .15rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .6rem;
+    }
+
+    .icon-button,
+    .level-button {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      border-radius: 8px;
+      min-height: 2.75rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+      user-select: none;
+    }
+
+    .icon-button:hover,
+    .level-button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(86, 182, 255, .55);
+      background: #28313d;
+    }
+
+    .icon-button:active,
+    .level-button:active {
+      transform: translateY(0);
+    }
+
+    .icon-button svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      stroke-width: 2.25;
+    }
+
+    .board-wrap {
+      display: grid;
+      gap: .85rem;
+      justify-items: center;
+    }
+
+    .board-shell {
+      width: min(92vw, 39rem);
+      aspect-ratio: 1;
+      border-radius: 8px;
+      padding: clamp(.55rem, 1.8vw, .9rem);
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, .11), transparent 35%),
+        rgba(15, 18, 23, .88);
+      border: 1px solid rgba(255, 255, 255, .1);
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+      gap: clamp(.25rem, 1vw, .45rem);
+    }
+
+    .tile {
+      min-width: 0;
+      min-height: 0;
+      aspect-ratio: 1;
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 8px;
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, .06), transparent),
+        var(--tile);
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+      transition: background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .12s ease;
+    }
+
+    .tile:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, .22);
+    }
+
+    .tile.powered {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(67, 211, 158, .24), transparent 58%),
+        linear-gradient(145deg, rgba(255, 255, 255, .07), transparent),
+        var(--tile-hot);
+      border-color: rgba(67, 211, 158, .55);
+      box-shadow: inset 0 0 0 1px rgba(67, 211, 158, .14), 0 0 18px rgba(67, 211, 158, .22);
+    }
+
+    .tile.hint {
+      animation: pulse 1s ease-in-out 3;
+    }
+
+    @keyframes pulse {
+      50% {
+        box-shadow: 0 0 0 .25rem rgba(255, 209, 102, .2), 0 0 24px rgba(255, 209, 102, .38);
+        border-color: rgba(255, 209, 102, .85);
+      }
+    }
+
+    .pipe {
+      position: absolute;
+      background: #6d7787;
+      border-radius: 999px;
+      opacity: .92;
+      transition: background .2s ease, box-shadow .2s ease;
+    }
+
+    .powered .pipe {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 14px rgba(67, 211, 158, .65);
+    }
+
+    .pipe.c {
+      width: 31%;
+      height: 31%;
+      left: 34.5%;
+      top: 34.5%;
+      border-radius: 50%;
+    }
+
+    .pipe.n,
+    .pipe.s {
+      width: 18%;
+      height: 50%;
+      left: 41%;
+    }
+
+    .pipe.n {
+      top: 0;
+    }
+
+    .pipe.s {
+      bottom: 0;
+    }
+
+    .pipe.e,
+    .pipe.w {
+      height: 18%;
+      width: 50%;
+      top: 41%;
+    }
+
+    .pipe.e {
+      right: 0;
+    }
+
+    .pipe.w {
+      left: 0;
+    }
+
+    .badge {
+      position: absolute;
+      inset: auto .28rem .28rem auto;
+      width: clamp(1rem, 4vw, 1.45rem);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #1b1401;
+      background: var(--warn);
+      box-shadow: 0 0 16px rgba(255, 209, 102, .5);
+      font-size: .75rem;
+      font-weight: 800;
+    }
+
+    .port {
+      position: absolute;
+      width: 30%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: clamp(.65rem, 2.2vw, .95rem);
+      z-index: 2;
+    }
+
+    .source {
+      left: .18rem;
+      top: .18rem;
+      background: var(--accent);
+      color: #06130f;
+    }
+
+    .goal {
+      right: .18rem;
+      top: .18rem;
+      background: var(--accent-2);
+      color: #05111b;
+    }
+
+    .message {
+      min-height: 2.8rem;
+      width: min(92vw, 39rem);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: .95rem;
+    }
+
+    .message strong {
+      color: var(--ink);
+    }
+
+    .level-list {
+      display: grid;
+      gap: .65rem;
+      margin-top: 1rem;
+    }
+
+    .level-card {
+      border-radius: 8px;
+      padding: .75rem;
+      display: grid;
+      grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .75rem;
+    }
+
+    .level-button {
+      width: 2.4rem;
+      aspect-ratio: 1;
+      min-height: 0;
+      font-weight: 850;
+    }
+
+    .level-card.active {
+      border-color: rgba(67, 211, 158, .56);
+      background: rgba(20, 58, 52, .72);
+    }
+
+    .level-name {
+      min-width: 0;
+      font-weight: 750;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .level-meta {
+      color: var(--muted);
+      font-size: .8rem;
+      margin-top: .12rem;
+    }
+
+    .complete {
+      color: var(--accent);
+      font-weight: 900;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.25rem;
+      transform: translateX(-50%) translateY(1.5rem);
+      opacity: 0;
+      pointer-events: none;
+      padding: .8rem 1rem;
+      border-radius: 8px;
+      background: #edf2f7;
+      color: #111318;
+      box-shadow: var(--shadow);
+      transition: opacity .2s ease, transform .2s ease;
+      max-width: min(34rem, calc(100vw - 2rem));
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 68rem) {
+      .app {
+        grid-template-columns: minmax(18rem, 39rem);
+        align-items: start;
+      }
+
+      .side-right {
+        order: 3;
+      }
+
+      .side-left {
+        order: 2;
+      }
+
+      .board-wrap {
+        order: 1;
+      }
+    }
+
+    @media (max-width: 35rem) {
+      .app {
+        padding: .75rem;
+        gap: .75rem;
+      }
+
+      .panel {
+        padding: .8rem;
+      }
+
+      .stats,
+      .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .icon-button {
+        min-height: 2.55rem;
+      }
+
+      .message {
+        align-items: flex-start;
+        flex-direction: column;
+        min-height: 4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="panel side-left">
+      <div class="title">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 4 8v8l8 5 8-5V8l-8-5Z"></path>
+            <path d="M12 3v18"></path>
+            <path d="m4 8 8 5 8-5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Prism Path</h1>
+          <p class="sub">タイルを回して、光を出口とプリズムへ通してください。</p>
+        </div>
+      </div>
+
+      <div class="stats" aria-live="polite">
+        <div class="stat"><span>Level</span><strong id="levelText">1</strong></div>
+        <div class="stat"><span>Moves</span><strong id="movesText">0</strong></div>
+        <div class="stat"><span>Lit</span><strong id="litText">0/0</strong></div>
+        <div class="stat"><span>Best</span><strong id="bestText">-</strong></div>
+      </div>
+
+      <div class="controls">
+        <button class="icon-button" id="resetBtn" title="リセット" aria-label="リセット">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+            <path d="M3 4v6h6"></path>
+          </svg>
+          <span>Reset</span>
+        </button>
+        <button class="icon-button" id="hintBtn" title="ヒント" aria-label="ヒント">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M12 2a7 7 0 0 0-4 12.7c.6.4 1 1.1 1 1.8V17h6v-.5c0-.7.4-1.4 1-1.8A7 7 0 0 0 12 2Z"></path>
+          </svg>
+          <span>Hint</span>
+        </button>
+        <button class="icon-button" id="undoBtn" title="一手戻す" aria-label="一手戻す">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 14 4 9l5-5"></path>
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+          </svg>
+          <span>Undo</span>
+        </button>
+        <button class="icon-button" id="nextBtn" title="次のレベル" aria-label="次のレベル">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 18 6-6-6-6"></path>
+          </svg>
+          <span>Next</span>
+        </button>
+      </div>
+    </aside>
+
+    <section class="board-wrap" aria-label="ゲーム盤">
+      <div class="board-shell">
+        <div class="board" id="board"></div>
+      </div>
+      <div class="message">
+        <span id="messageText"><strong>Ready.</strong> 光の入口から出口まで道をつなげましょう。</span>
+        <span id="goalText"></span>
+      </div>
+    </section>
+
+    <aside class="panel side-right">
+      <h2>Levels</h2>
+      <div class="level-list" id="levelList"></div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const DIRS = ["n", "e", "s", "w"];
+    const DELTA = { n: [-1, 0], e: [0, 1], s: [1, 0], w: [0, -1] };
+    const OPP = { n: "s", e: "w", s: "n", w: "e" };
+
+    const levels = [
+      {
+        name: "First Glow",
+        size: 5,
+        start: [2, 0],
+        goal: [2, 4],
+        crystals: [[1, 2], [3, 3]],
+        tiles: [
+          ["es", "ew", "sw", "es", "sw"],
+          ["ns", "es", "s", "ns", "ns"],
+          ["e", "ew", "new", "esw", "w"],
+          ["es", "sw", "ns", "n", "nw"],
+          ["n", "ne", "nw", "ne", "w"]
+        ],
+        scramble: [
+          [1, 2, 0, 3, 1],
+          [2, 0, 1, 3, 0],
+          [0, 3, 1, 2, 0],
+          [1, 2, 3, 0, 1],
+          [2, 1, 0, 3, 2]
+        ]
+      },
+      {
+        name: "Split Current",
+        size: 6,
+        start: [3, 0],
+        goal: [1, 5],
+        crystals: [[0, 3], [4, 4], [5, 2]],
+        tiles: [
+          ["es", "ew", "sw", "s", "es", "sw"],
+          ["ns", "es", "nw", "ns", "nw", "s"],
+          ["ns", "ne", "es", "new", "esw", "nw"],
+          ["e", "ew", "nsw", "nw", "ns", "sw"],
+          ["es", "sw", "ns", "es", "ns", "ns"],
+          ["n", "ne", "n", "ne", "ew", "nw"]
+        ],
+        scramble: [
+          [2, 1, 3, 0, 1, 2],
+          [0, 3, 1, 2, 3, 0],
+          [1, 2, 0, 3, 1, 2],
+          [0, 1, 2, 3, 0, 1],
+          [3, 0, 2, 1, 3, 0],
+          [2, 1, 0, 3, 1, 2]
+        ]
+      },
+      {
+        name: "Glass Garden",
+        size: 7,
+        start: [3, 0],
+        goal: [3, 6],
+        crystals: [[1, 1], [1, 5], [5, 2], [5, 5]],
+        tiles: [
+          ["es", "ew", "sw", "es", "ew", "sw", "s"],
+          ["ns", "s", "nw", "ns", "es", "s", "ns"],
+          ["ne", "ns", "es", "sw", "ne", "ns", "nw"],
+          ["e", "new", "esw", "ew", "ew", "nesw", "w"],
+          ["es", "nw", "ns", "ne", "sw", "ns", "ns"],
+          ["ns", "es", "n", "es", "nw", "n", "ns"],
+          ["ne", "ew", "ew", "nw", "e", "ew", "nw"]
+        ],
+        scramble: [
+          [1, 3, 0, 2, 1, 3, 2],
+          [2, 0, 1, 3, 2, 1, 0],
+          [3, 2, 0, 1, 3, 2, 1],
+          [0, 1, 3, 2, 0, 1, 3],
+          [2, 3, 1, 0, 2, 3, 1],
+          [1, 0, 2, 3, 1, 0, 2],
+          [3, 2, 1, 0, 3, 2, 1]
+        ]
+      }
+    ];
+
+    const board = document.querySelector("#board");
+    const levelList = document.querySelector("#levelList");
+    const levelText = document.querySelector("#levelText");
+    const movesText = document.querySelector("#movesText");
+    const litText = document.querySelector("#litText");
+    const bestText = document.querySelector("#bestText");
+    const messageText = document.querySelector("#messageText");
+    const goalText = document.querySelector("#goalText");
+    const toast = document.querySelector("#toast");
+
+    let levelIndex = 0;
+    let rotations = [];
+    let moves = 0;
+    let history = [];
+    let powered = new Set();
+    let solved = false;
+    let best = JSON.parse(localStorage.getItem("prism-path-best") || "{}");
+
+    function rotateConnection(connection, turns) {
+      return connection
+        .split("")
+        .map((dir) => DIRS[(DIRS.indexOf(dir) + turns) % 4])
+        .sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b))
+        .join("");
+    }
+
+    function key(row, col) {
+      return `${row},${col}`;
+    }
+
+    function isCrystal(row, col) {
+      return levels[levelIndex].crystals.some(([r, c]) => r === row && c === col);
+    }
+
+    function cloneScramble(level) {
+      return level.scramble.map((row) => row.slice());
+    }
+
+    function setMessage(html) {
+      messageText.innerHTML = html;
+    }
+
+    function showToast(text) {
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function loadLevel(index) {
+      levelIndex = (index + levels.length) % levels.length;
+      const level = levels[levelIndex];
+      rotations = cloneScramble(level);
+      moves = 0;
+      history = [];
+      solved = false;
+      board.style.setProperty("--size", level.size);
+      levelText.textContent = `${levelIndex + 1}`;
+      goalText.textContent = `${level.size} x ${level.size}`;
+      setMessage("<strong>Ready.</strong> 入口と出口、すべてのプリズムを光らせてください。");
+      renderLevelList();
+      render();
+    }
+
+    function renderLevelList() {
+      levelList.innerHTML = "";
+      levels.forEach((level, index) => {
+        const card = document.createElement("div");
+        card.className = `level-card${index === levelIndex ? " active" : ""}`;
+
+        const button = document.createElement("button");
+        button.className = "level-button";
+        button.textContent = index + 1;
+        button.setAttribute("aria-label", `${level.name} を開く`);
+        button.addEventListener("click", () => loadLevel(index));
+
+        const text = document.createElement("div");
+        const name = document.createElement("div");
+        name.className = "level-name";
+        name.textContent = level.name;
+        const meta = document.createElement("div");
+        meta.className = "level-meta";
+        meta.textContent = `${level.size} x ${level.size} / prisms ${level.crystals.length}`;
+        text.append(name, meta);
+
+        const done = document.createElement("div");
+        done.className = "complete";
+        done.textContent = best[index] ? `${best[index]}` : "";
+        done.title = best[index] ? "最少手数" : "";
+
+        card.append(button, text, done);
+        levelList.append(card);
+      });
+    }
+
+    function render() {
+      const level = levels[levelIndex];
+      powered = tracePower();
+      board.innerHTML = "";
+
+      for (let row = 0; row < level.size; row += 1) {
+        for (let col = 0; col < level.size; col += 1) {
+          const tile = document.createElement("button");
+          tile.className = `tile${powered.has(key(row, col)) ? " powered" : ""}`;
+          tile.setAttribute("aria-label", `行 ${row + 1} 列 ${col + 1} を回転`);
+          tile.dataset.row = row;
+          tile.dataset.col = col;
+          tile.addEventListener("click", () => rotateTile(row, col));
+
+          const connection = rotateConnection(level.tiles[row][col], rotations[row][col]);
+          ["c", ...connection.split("")].forEach((part) => {
+            const pipe = document.createElement("span");
+            pipe.className = `pipe ${part}`;
+            tile.append(pipe);
+          });
+
+          if (level.start[0] === row && level.start[1] === col) {
+            const port = document.createElement("span");
+            port.className = "port source";
+            port.textContent = "IN";
+            tile.append(port);
+          }
+
+          if (level.goal[0] === row && level.goal[1] === col) {
+            const port = document.createElement("span");
+            port.className = "port goal";
+            port.textContent = "OUT";
+            tile.append(port);
+          }
+
+          if (isCrystal(row, col)) {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = "◆";
+            tile.append(badge);
+          }
+
+          board.append(tile);
+        }
+      }
+
+      updateStats();
+      checkSolved();
+    }
+
+    function updateStats() {
+      const level = levels[levelIndex];
+      const litCrystals = level.crystals.filter(([row, col]) => powered.has(key(row, col))).length;
+      movesText.textContent = moves;
+      litText.textContent = `${litCrystals}/${level.crystals.length}`;
+      bestText.textContent = best[levelIndex] ? best[levelIndex] : "-";
+    }
+
+    function tracePower() {
+      const level = levels[levelIndex];
+      const seen = new Set();
+      const queue = [level.start];
+
+      while (queue.length) {
+        const [row, col] = queue.shift();
+        const here = key(row, col);
+        if (seen.has(here)) continue;
+        seen.add(here);
+
+        const connection = rotateConnection(level.tiles[row][col], rotations[row][col]);
+        connection.split("").forEach((dir) => {
+          const [dr, dc] = DELTA[dir];
+          const nextRow = row + dr;
+          const nextCol = col + dc;
+          if (nextRow < 0 || nextCol < 0 || nextRow >= level.size || nextCol >= level.size) return;
+
+          const nextConnection = rotateConnection(level.tiles[nextRow][nextCol], rotations[nextRow][nextCol]);
+          if (nextConnection.includes(OPP[dir])) queue.push([nextRow, nextCol]);
+        });
+      }
+
+      return seen;
+    }
+
+    function rotateTile(row, col) {
+      if (solved) return;
+      history.push(rotations.map((r) => r.slice()));
+      rotations[row][col] = (rotations[row][col] + 1) % 4;
+      moves += 1;
+      render();
+    }
+
+    function checkSolved() {
+      const level = levels[levelIndex];
+      const goalLit = powered.has(key(level.goal[0], level.goal[1]));
+      const crystalsLit = level.crystals.every(([row, col]) => powered.has(key(row, col)));
+      if (goalLit && crystalsLit && !solved) {
+        solved = true;
+        const previousBest = best[levelIndex];
+        if (!previousBest || moves < previousBest) {
+          best[levelIndex] = moves;
+          localStorage.setItem("prism-path-best", JSON.stringify(best));
+          renderLevelList();
+        }
+        setMessage(`<strong>Clear!</strong> ${moves}手で光が全部つながりました。`);
+        showToast(levelIndex === levels.length - 1 ? "全レベルクリア!" : "レベルクリア!");
+      }
+    }
+
+    function resetLevel() {
+      loadLevel(levelIndex);
+      showToast("リセットしました");
+    }
+
+    function undo() {
+      if (!history.length || solved) return;
+      rotations = history.pop();
+      moves = Math.max(0, moves - 1);
+      render();
+    }
+
+    function hint() {
+      if (solved) return;
+      const level = levels[levelIndex];
+      const candidates = [];
+
+      for (let row = 0; row < level.size; row += 1) {
+        for (let col = 0; col < level.size; col += 1) {
+          if (rotations[row][col] !== 0) candidates.push([row, col]);
+        }
+      }
+
+      if (!candidates.length) {
+        showToast("もう完成形です");
+        return;
+      }
+
+      candidates.sort((a, b) => {
+        const aPowered = powered.has(key(a[0], a[1])) ? 0 : 1;
+        const bPowered = powered.has(key(b[0], b[1])) ? 0 : 1;
+        return aPowered - bPowered;
+      });
+
+      const [row, col] = candidates[0];
+      const tile = board.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+      if (tile) {
+        tile.classList.add("hint");
+        setTimeout(() => tile.classList.remove("hint"), 3200);
+      }
+      showToast("光りそうなタイルを示しました");
+    }
+
+    document.querySelector("#resetBtn").addEventListener("click", resetLevel);
+    document.querySelector("#undoBtn").addEventListener("click", undo);
+    document.querySelector("#hintBtn").addEventListener("click", hint);
+    document.querySelector("#nextBtn").addEventListener("click", () => loadLevel(levelIndex + 1));
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key.toLowerCase() === "r") resetLevel();
+      if (event.key.toLowerCase() === "h") hint();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undo();
+      }
+    });
+
+    loadLevel(0);
+  </script>
+</body>
+</html>
